@@ -1,0 +1,1431 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HOSA Command Portal</title>
+<style>
+  :root{
+    --bg:#0b1220; --bg2:#0e1526; --card:#111a2e; --muted:#8aa0c2; --text:#edf2ff;
+    --blue:#3b82f6; --red:#ef4444; --line:#1e293b; --accent:#60a5fa;
+  }
+  html,body{height:100%;}
+  body{margin:0;font:14px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;background:radial-gradient(1200px 800px at 30% -10%, #0d1b35 0%, var(--bg) 60%), var(--bg); color:var(--text);}
+  .container{max-width:1100px;margin:0 auto;padding:24px;}
+  header{position:sticky;top:0;backdrop-filter:blur(6px);background:rgba(10,16,28,.6);border-bottom:1px solid var(--line);z-index:10}
+  header .bar{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;}
+  .title{font-weight:700}
+  .pill{padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:#0d1629;color:#dbe6ff;cursor:pointer}
+  nav button{margin:2px;padding:6px 10px;border-radius:999px;border:1px solid var(--line); background:#0d1629; color:#cfe0ff;cursor:pointer}
+  nav button.active{background:var(--blue); color:white; box-shadow:0 0 16px rgba(59,130,246,.35)}
+  .grid{display:grid;gap:16px}
+  .grid-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.25);padding:16px}
+  .btn{border:1px solid var(--line);background:#0e203d;color:#dbe6ff;padding:8px 12px;border-radius:10px;cursor:pointer}
+  .btn.primary{background:var(--blue); color:white}
+  .btn.warn{background:#b91c1c;border-color:#7f1d1d}
+  .input, select, textarea{background:#0a1427;color:#eaf0ff;border:1px solid var(--line);border-radius:8px;padding:8px}
+  table{border-collapse:collapse;width:100%}
+  th,td{border-top:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}
+  thead th{background:#0f1b34;position:sticky;top:0}
+  .hidden{display:none}
+  .flex{display:flex;gap:8px;align-items:center}
+  .right{justify-content:flex-end}
+  .mt8{margin-top:8px}.mt12{margin-top:12px}.mt16{margin-top:16px}.mb8{margin-bottom:8px}
+  .portal{position:relative;overflow:hidden;border-radius:24px;padding:24px;background:linear-gradient(135deg,#0a1323,#091426)}
+  .ring{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:9999px;mix-blend-mode:screen}
+  .ring.blue{width:600px;height:600px;border:2px solid rgba(59,130,246,.6);animation:spin 20s linear infinite}
+  .ring.red{width:420px;height:420px;border:2px solid rgba(239,68,68,.6);animation:spin 14s linear infinite reverse}
+  @keyframes spin{from{transform:translate(-50%,-50%) rotate(0deg)}to{transform:translate(-50%,-50%) rotate(360deg)}}
+  .tile{background:#0d1a31;border:1px solid var(--line);border-radius:16px;padding:16px;cursor:pointer;transition:.2s;box-shadow:0 8px 20px rgba(0,0,0,.25)}
+  .tile:hover{transform:translateY(-2px);background:#0c1930}
+  .badge{display:inline-block;padding:2px 8px;border-radius:999px;background:#0b1a33;border:1px solid var(--line);color:#cfe0ff;font-size:12px}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  .grow{flex:1 1 auto;min-width:180px}
+  .small{font-size:12px;color:#b8c7e6}
+  .danger{color:#ffb4b4}
+  .ok{color:#bfffd0}
+  .tabbar button{margin-right:8px}
+  .row-ok{background:rgba(34,197,94,.12)} .row-bad{background:rgba(239,68,68,.14)} .row-warn{background:rgba(234,179,8,.12)}
+  #diag{position:fixed;bottom:8px;right:8px;background:#0009;color:#fff;border-radius:8px;padding:6px 8px;font:12px monospace;max-width:40vw;max-height:40vh;overflow:auto;display:none}
+</style>
+
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b1220">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+
+</head>
+<body>
+<div id="diag"></div>
+<header>
+  <div class="bar">
+    <div class="row">
+      <div class="title">HOSA Command Portal <span class="small" id="schoolName">• Your School</span></div>
+      <button class="pill" id="editOrgBtn">Edit</button>
+    </div>
+    <div class="row">
+      <label class="small">School Year</label>
+      <select id="yearSelect" class="input"></select>
+      <nav id="nav"></nav>
+    </div>
+  </div>
+</header>
+
+<div class="container">
+  <!-- Portal Home -->
+  <div id="screen-portal" class="screen">
+    <div class="portal card">
+      <div class="ring blue"></div>
+      <div class="ring red"></div>
+      <div style="position:relative;z-index:1">
+        <h2 style="text-align:center;margin:8px 0 4px 0">HOSA Command Portal</h2>
+        <div class="small" style="text-align:center;margin-bottom:16px">All your chapter tools — one sleek dashboard.</div>
+        <div class="grid grid-3" id="portalTiles"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Members -->
+  <div id="screen-members" class="screen hidden">
+    <div class="tabbar mb8">
+      <button class="pill" data-subtab="roster">Roster</button>
+      <button class="pill" data-subtab="reports">Reports</button>
+    </div>
+    <div id="members-roster">
+      <div class="grid" style="grid-template-columns:300px 1fr; gap:16px">
+        <div class="card">
+          <div class="mb8"><input id="memberSearch" class="input" placeholder="Search members..."></div>
+          <div class="row mb8">
+            <input id="memberNewName" class="input grow" placeholder="Add member by name">
+            <button class="btn primary" id="memberAddBtn">Add</button>
+          </div>
+          <div id="memberList" style="max-height:60vh;overflow:auto"></div>
+        </div>
+        <div class="card" id="memberDetail">
+          <div class="small">Select a member.</div>
+        </div>
+      </div>
+    </div>
+    <div id="members-reports" class="hidden">
+      <div class="card">
+        <div class="row right"><button class="btn" id="exportCSVBtn">Export CSV</button></div>
+        <div class="mt8" style="max-height:65vh;overflow:auto">
+          <table><thead><tr>
+            <th>Member</th><th>Forms</th><th>Dues</th><th>Meetings</th><th>Points</th><th>Strikes</th><th>Removed</th>
+          </tr></thead><tbody id="reportTable"></tbody></table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Officer Meetings -->
+  <div id="screen-officer" class="screen hidden">
+    <div class="card">
+      <h3>Create Officer Meeting</h3>
+      <div class="row mt8">
+        <input type="date" id="off-date" class="input">
+        <input type="time" id="off-time" class="input">
+        <input id="off-loc" class="input grow" placeholder="Location">
+        <button class="btn primary" id="off-add">Add</button>
+      </div>
+    </div>
+    <div class="card mt12">
+      <h3>Edit Officer Meeting</h3>
+      <div class="row mt8">
+        <select id="off-select" class="input"></select>
+      </div>
+      <div id="off-editor" class="mt8 hidden">
+        <div class="grid">
+          <label>Notes<textarea id="off-notes" class="input" rows="5" placeholder="Meeting notes"></textarea></label>
+          <div class="row">
+            <label class="grow">Length<input id="off-length" class="input"></label>
+            <label class="grow">General Tasks<textarea id="off-gen" class="input" rows="3" placeholder="General to-dos"></textarea></label>
+          </div>
+          <div>
+            <div class="small">Reference Links</div>
+            <div class="row mt8">
+              <input id="off-link-label" class="input" placeholder="Label">
+              <input id="off-link-url" class="input grow" placeholder="https://...">
+              <button class="btn" id="off-link-add">Add</button>
+            </div>
+            <ul id="off-links" class="mt8 small"></ul>
+          </div>
+          <div>
+            <div class="small">Attendance</div>
+            <div id="off-att" class="row mt8"></div>
+          </div>
+          <div>
+            <div class="small">Officer Tasks (assigned)</div>
+            <div class="row mt8">
+              <select id="off-task-who" class="input"></select>
+              <input id="off-task-text" class="input grow" placeholder="Task">
+              <button class="btn" id="off-task-add">Add</button>
+            </div>
+            <ul id="off-tasks" class="mt8 small"></ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Member Meetings -->
+  <div id="screen-memberMeet" class="screen hidden">
+    <div class="card">
+      <h3>Create Member Meeting</h3>
+      <div class="row mt8">
+        <input type="date" id="mm-date" class="input">
+        <input type="time" id="mm-time" class="input">
+        <input id="mm-loc" class="input grow" placeholder="Location">
+        <button class="btn primary" id="mm-add">Add</button>
+      </div>
+    </div>
+    <div class="card mt12">
+      <h3>Edit Member Meeting</h3>
+      <div class="row mt8">
+        <select id="mm-select" class="input"></select>
+      </div>
+      <div id="mm-editor" class="mt8 hidden">
+        <div class="grid">
+          <label>Notes<textarea id="mm-notes" class="input" rows="5" placeholder="Meeting notes"></textarea></label>
+          <label># Members Present<input id="mm-head" class="input" type="number"></label>
+          <div>
+            <div class="small">Reference Links</div>
+            <div class="row mt8">
+              <input id="mm-link-label" class="input" placeholder="Label">
+              <input id="mm-link-url" class="input grow" placeholder="https://...">
+              <button class="btn" id="mm-link-add">Add</button>
+            </div>
+            <ul id="mm-links" class="mt8 small"></ul>
+          </div>
+          <label>Things to Send Out<textarea id="mm-send" class="input" rows="3" placeholder="Reminders, links, follow-ups"></textarea></label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Calendar (View/Edit only) -->
+  <div id="screen-calendar" class="screen hidden">
+    <div id="cal-view" class="mt12">
+      <div class="card">
+        <h3>Add Event</h3>
+        <div class="row mt8">
+          <input type="date" id="cal-date" class="input">
+          <input id="cal-title" class="input grow" placeholder="Title (e.g., Labor Day)">
+          <select id="cal-type" class="input">
+            <option>Holiday</option><option>No School</option><option>Break</option>
+            <option>Testing</option><option>Event</option><option>Officer Meeting</option><option>Member Meeting</option><option>Blood Drive</option>
+          </select>
+          <button class="btn primary" id="cal-add">Add</button>
+        </div>
+        <textarea id="cal-notes" class="input mt8" rows="2" placeholder="Notes"></textarea>
+      </div>
+      <div class="card mt12">
+        <h3>Year Planner (<span id="yearLabel"></span>)</h3>
+        <div style="max-height:65vh;overflow:auto" class="mt8">
+          <table><thead><tr><th>Date</th><th>Title</th><th>Type</th><th>Notes</th><th></th></tr></thead>
+          <tbody id="cal-table"></tbody></table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Blood Drives -->
+  <div id="screen-blood" class="screen hidden">
+    <div class="card">
+      <h3>Create Blood Drive</h3>
+      <div class="row mt8">
+        <input type="date" id="bd-date" class="input">
+        <input id="bd-title" class="input grow" placeholder="Title">
+        <button class="btn primary" id="bd-add">Add</button>
+      </div>
+    </div>
+    <div class="card mt12">
+      <h3>Manage Blood Drive</h3>
+      <div class="row mt8"><select id="bd-select" class="input"></select></div>
+      <div id="bd-editor" class="hidden mt8">
+        <div class="card">
+          <div class="row right"><button class="btn" id="bd-add-donor">Add Donor</button></div>
+          <div style="max-height:45vh;overflow:auto" class="mt8">
+            <table><thead><tr><th>First</th><th>Last</th><th>Check-In</th><th>Check-Out</th><th>Eligible</th><th>Status</th><th>Bus</th><th></th></tr></thead>
+            <tbody id="bd-donors"></tbody></table>
+          </div>
+          <div class="row right mt8 small">Total Complete Donors: <b id="bd-total-complete">0</b></div>
+        </div>
+        <div class="card mt12">
+          <div class="row right"><button class="btn" id="bd-add-vol">Add Volunteer</button></div>
+          <div style="max-height:45vh;overflow:auto" class="mt8">
+            <table><thead><tr><th>First</th><th>Last</th><th>Check-In</th><th>Check-Out</th><th></th></tr></thead>
+            <tbody id="bd-vols"></tbody></table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Budget -->
+  <div id="screen-budget" class="screen hidden">
+    <div class="tabbar mb8">
+      <button class="pill" data-btab="tx">Transactions</button>
+      <button class="pill" data-btab="summary">Summary</button>
+      <button class="pill" data-btab="categories">Categories</button>
+      <button class="pill" data-btab="import">Import/Export</button>
+    </div>
+
+    <div id="budget-tx">
+      <div class="card">
+        <div class="row">
+          <label class="small">Account</label>
+          <select id="b-acct" class="input"></select>
+          <button class="btn" id="b-acc-add">+ Account</button>
+          <div class="small">Current Balance: <b id="b-balance">$0.00</b></div>
+        </div>
+      </div>
+      <div class="card mt12">
+        <h3>Add Transaction</h3>
+        <div class="row mt8">
+          <input type="date" id="b-date" class="input">
+          <input id="b-desc" class="input grow" placeholder="Description">
+          <select id="b-cat" class="input"></select>
+          <input id="b-inc" class="input" type="number" step="0.01" placeholder="Income (+)">
+          <input id="b-exp" class="input" type="number" step="0.01" placeholder="Expense (-)">
+          <button class="btn primary" id="b-add">Add</button>
+        </div>
+        <textarea id="b-notes" class="input mt8" rows="2" placeholder="Extra Notes (optional)"></textarea>
+      </div>
+
+      <div class="card mt12">
+        <h3>Transactions</h3>
+        <div class="row mt8">
+          <label class="small">From</label><input type="date" id="b-f-from" class="input">
+          <label class="small">To</label><input type="date" id="b-f-to" class="input">
+          <select id="b-f-cat" class="input"></select>
+          <input id="b-f-q" class="input grow" placeholder="Search text">
+          <button class="btn" id="b-f-clear">Clear</button>
+        </div>
+        <div class="row right mt8">
+          <button class="btn" id="b-export">Export CSV</button>
+        </div>
+        <div style="max-height:60vh;overflow:auto" class="mt8">
+          <table><thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Income (+)</th><th>Expense (-)</th><th>Balance</th><th>Extra Notes</th><th></th></tr></thead>
+          <tbody id="b-rows"></tbody></table>
+        </div>
+      </div>
+    </div>
+
+    <div id="budget-summary" class="hidden">
+      <div class="card">
+        <h3>Summary</h3>
+        <div class="row mt8">
+          <label class="small">Account</label><select id="b-s-acc" class="input"></select>
+          <label class="small">Year/Range</label>
+          <input type="month" id="b-s-from" class="input">
+          <input type="month" id="b-s-to" class="input">
+          <button class="btn" id="b-s-apply">Apply</button>
+        </div>
+        <div class="grid grid-3 mt12">
+          <div class="card"><div class="small">Total Income</div><div id="b-t-inc" style="font-weight:700;font-size:20px">$0.00</div></div>
+          <div class="card"><div class="small">Total Expense</div><div id="b-t-exp" style="font-weight:700;font-size:20px">$0.00</div></div>
+          <div class="card"><div class="small">Net</div><div id="b-t-net" style="font-weight:700;font-size:20px">$0.00</div></div>
+        </div>
+      </div>
+      <div class="card mt12">
+        <h3>By Category</h3>
+        <div style="max-height:55vh;overflow:auto" class="mt8">
+          <table><thead><tr><th>Category</th><th>Income</th><th>Expense</th><th>Net</th></tr></thead>
+          <tbody id="b-s-cat"></tbody></table>
+        </div>
+      </div>
+    </div>
+
+    <div id="budget-cats" class="hidden">
+      <div class="card">
+        <h3>Categories</h3>
+        <div class="row mt8">
+          <input id="b-new-cat" class="input" placeholder="New category name">
+          <button class="btn" id="b-cat-add">Add Category</button>
+        </div>
+        <ul id="b-cat-list" class="mt12 small"></ul>
+      </div>
+    </div>
+
+    <div id="budget-import" class="hidden">
+      <div class="card">
+        <h3>Import Transactions (CSV/Excel)</h3>
+        <div class="small">Expected headers: Date, Description, Category, Income (+), Expense (-), Balance (optional), Extra Notes</div>
+        <div class="row mt8">
+          <input type="file" id="b-file" class="input">
+          <button class="btn" id="b-prev">Preview</button>
+          <button class="btn primary" id="b-save">Save</button>
+        </div>
+      </div>
+      <div id="b-prev-card" class="card mt12 hidden">
+        <h3>Preview</h3>
+        <div style="max-height:60vh;overflow:auto" class="mt8">
+          <table><thead id="b-prev-head"></thead><tbody id="b-prev-body"></tbody></table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+
+  <!-- Competition -->
+  <div id="screen-competition" class="screen hidden">
+    <div class="tabbar mb8">
+      <button class="pill" data-ctab="prefs">Member Preferences</button>
+      <button class="pill" data-ctab="assign">Assignments</button>
+      <button class="pill" data-ctab="events">Manage Events</button>
+      <button class="pill" data-ctab="export">Export</button>
+    </div>
+
+    <div id="comp-prefs">
+      <div class="card">
+        <h3>Top 5 Choices per Member</h3>
+        <div class="small">Members are pulled from the current year roster. Enter up to five event preferences for each member.</div>
+        <div style="max-height:65vh;overflow:auto" class="mt12">
+          <table><thead><tr><th>Member</th><th>#1</th><th>#2</th><th>#3</th><th>#4</th><th>#5</th></tr></thead>
+          <tbody id="comp-pref-rows"></tbody></table>
+        </div>
+      </div>
+    </div>
+
+    <div id="comp-assign" class="hidden">
+      <div class="card">
+        <h3>Assign Members to Events</h3>
+        <div class="small">Limit per event: <b id="comp-limit"></b> (change in Settings → Competition Settings)</div>
+        <div class="row mt12">
+          <select id="comp-event" class="input"></select>
+          <div class="small">Assigned: <b id="comp-assigned-count">0</b></div>
+          <button class="btn" id="comp-clear-event">Clear Event</button>
+        </div>
+      </div>
+      <div class="card mt12">
+        <div class="row mt8">
+          <input id="comp-q" class="input grow" placeholder="Search members">
+          <label class="small">Show only with this event in prefs <input id="comp-filter-pref" type="checkbox"></label>
+        </div>
+        <div style="max-height:65vh;overflow:auto" class="mt8">
+          <table><thead><tr><th>Member</th><th>Prefs</th><th>Assigned Event</th><th>Action</th></tr></thead>
+          <tbody id="comp-assign-rows"></tbody></table>
+        </div>
+      </div>
+    </div>
+
+    <div id="comp-events" class="hidden">
+      <div class="card">
+        <h3>Manage Competition Events</h3>
+        <div class="row mt8">
+          <input id="comp-new-event" class="input grow" placeholder="Event name (e.g., HOSA Bowl)">
+          <button class="btn" id="comp-add-event">Add</button>
+        </div>
+        <ul id="comp-event-list" class="mt12 small"></ul>
+      </div>
+    </div>
+
+    <div id="comp-export" class="hidden">
+      <div class="card">
+        <h3>Export</h3>
+        <div class="row mt8">
+          <button class="btn" id="comp-export-prefs">Export Preferences (CSV)</button>
+          <button class="btn" id="comp-export-assign">Export Assignments (CSV)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Imports (CSV) -->
+  <div id="screen-imports" class="screen hidden">
+    <div class="card">
+      <h3>Import Google Form (CSV)</h3>
+      <div class="small">From Google Sheets: File → Download → CSV, then upload.</div>
+      <div class="row mt8">
+        <input type="file" id="csv-file" class="input">
+        <input id="csv-name" class="input grow" placeholder="Dataset name (e.g., Volunteer Signups - Sept)">
+        <button class="btn" id="csv-preview">Preview</button>
+        <button class="btn primary" id="csv-save">Save to Year</button>
+      </div>
+    </div>
+    <div id="csv-preview-card" class="card mt12 hidden">
+      <h3>Preview & Sort</h3>
+      <div class="row mt8">
+        <label class="small">Sort by</label>
+        <select id="csv-sortby" class="input"></select>
+        <button class="btn" id="csv-sortdir">Asc</button>
+      </div>
+      <div style="max-height:60vh;overflow:auto" class="mt8">
+        <table><thead id="csv-thead"></thead><tbody id="csv-tbody"></tbody></table>
+      </div>
+    </div>
+    <div class="card mt12">
+      <h3>Saved Datasets</h3>
+      <ul id="csv-datasets" class="small"></ul>
+    </div>
+  </div>
+
+  <!-- Settings -->
+  <div id="screen-settings" class="screen hidden">
+    <div id="settings-locked" class="card">
+      <h3>Settings — Password Required</h3>
+      <div class="row mt8">
+        <input type="password" id="set-pw" class="input" placeholder="Enter password">
+        <button class="btn primary" id="set-unlock">Unlock</button>
+      </div>
+      <div id="pw-msg" class="small danger mt8 hidden">Incorrect password.</div>
+    </div>
+    <div id="settings-body" class="hidden">
+      <div class="grid grid-3">
+        <div class="card">
+          <h3>Competition Settings</h3>
+          <div class="small">Max participants per event (applies to the current school year)</div>
+          <div class="row mt12">
+            <input type="number" id="comp-max" class="input" min="1" step="1" style="width:140px">
+            <button class="btn primary" id="comp-max-save">Save</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Access Control</h3>
+          <div class="small">Choose who needs a passcode to open mini apps.</div>
+          <div class="row mt12">
+            <label class="small"><input type="radio" name="acc-mode" value="open"> Open Access (only Settings locked)</label>
+          </div>
+          <div class="row mt8">
+            <label class="small"><input type="radio" name="acc-mode" value="restricted"> Restricted (all apps except Blood Drives locked)</label>
+          </div>
+          <div class="small mt8">Passcode used: <b>HosaForAll1!</b></div>
+        </div>
+        <div class="card">
+          <h3>School Years</h3>
+          <div class="small">Current: <b id="years-current"></b></div>
+          <div class="small mt8">Available Years:</div>
+          <ul id="years-list" class="small"></ul>
+          <button class="btn mt12" id="add-year">Add New Year</button>
+        </div>
+        <div class="card">
+          <h3>Point Presets (<span id="set-year"></span>)</h3>
+          <div id="preset-list" class="mt8"></div>
+          <div class="row right mt8">
+            <button class="btn" id="preset-reset">Reset</button>
+            <button class="btn primary" id="preset-save">Save Presets</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Chapter Info</h3>
+          <label class="mt8">Chapter Name<input id="org-name" class="input"></label>
+          <label class="mt8">School<input id="org-school" class="input"></label>
+          <button class="btn primary mt12" id="org-save">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const diag = document.getElementById('diag'); function dlog(m){ diag.style.display='block'; diag.textContent += (diag.textContent?'\\n':'')+m; }
+try{
+// ---------- Utilities ----------
+const $ = sel => document.querySelector(sel);
+const $$ = sel => Array.from(document.querySelectorAll(sel));
+const uid = () => Math.random().toString(36).slice(2,10);
+const todayISO = () => new Date().toISOString().slice(0,10);
+const fmtDate = iso => { try { return new Date(iso).toLocaleDateString(); } catch { return iso; } };
+const yearLabel = y => `${y}-${y+1}`;
+// Keep v3 key so older data loads
+const STORAGE_KEY = "hosaPortalOfflineV3";
+const DEFAULT_PRESETS = [
+  { id:"meeting", label:"Attendance", points:1 },
+  { id:"volunteer", label:"Volunteer", points:3 },
+  { id:"custom", label:"Custom", points:0 },
+];
+const blankYear = () => ({
+  presets: JSON.parse(JSON.stringify(DEFAULT_PRESETS)),
+  members: [], officerMeetings: [], memberMeetings: [],
+  calendar:{ events:[] }, bloodDrives: [], imports: [],
+  budgets: { accounts:[{id:uid(), name:"General", categories:["Marketing","Supplies","Travel","Fundraising","Other"], transactions:[]}], currentAccount: null },
+  competition:{ events:[], prefs:{}, memberAssign:{}, assignments:{}, maxPerEvent:2 }
+});
+const defaultData = { org:{ name:"HOSA Command Portal", school:"Your School", access:"open" }, years:{ [yearLabel(2025)]: blankYear() }, currentYear: yearLabel(2025) };
+const load = () => { try{ const r = localStorage.getItem(STORAGE_KEY); return r ? JSON.parse(r) : defaultData; } catch { return defaultData; } };
+const save = d => localStorage.setItem(STORAGE_KEY, JSON.stringify(d));
+const state = load();
+const getY = () => state.years[state.currentYear];
+let APP_UNLOCKED = false; // session-only unlock for restricted mode
+
+function rerenderNav(){
+  $("#schoolName").textContent = `• ${state.org.school}`;
+  const yearSel = $("#yearSelect");
+  yearSel.innerHTML = Object.keys(state.years).map(y => `<option${y===state.currentYear?' selected':''}>${y}</option>`).join("");
+  $("#yearSelect").onchange = e => { state.currentYear = e.target.value; save(state); render(); };
+  const tabs = [
+    ["portal","Portal"],["members","Members"],["officer","Officer Mtgs"],["memberMeet","Member Mtgs"],
+    ["calendar","Calendar"],["blood","Blood Drives"],["budget","Budget"],["competition","Competition"],["imports","Imports"],["settings","Settings"]
+  ];
+  const nav = $("#nav"); nav.innerHTML = "";
+  tabs.forEach(([k,t])=>{
+    const btn = document.createElement("button"); btn.textContent = t;
+    btn.onclick = () => showScreen(k);
+    nav.appendChild(btn);
+  });
+  $$("#nav button").forEach(b => b.classList.remove("active"));
+  $(`#nav button:nth-child(${activeIndex()+1})`).classList.add("active");
+}
+const screens = ["portal","members","officer","memberMeet","calendar","blood","budget","competition","imports","settings"];
+let currentScreen = "portal";
+const activeIndex = () => screens.indexOf(currentScreen);
+
+// Access control
+function requireAccess(screen){
+  if((state.org.access||"open")!=="restricted") return true;
+  const protectedScreens = ["members","officer","memberMeet","calendar","imports"]; // portal & blood are open
+  if(!protectedScreens.includes(screen)) return true;
+  if(APP_UNLOCKED) return true;
+  const pw = prompt("Enter passcode to access " + screen + ":");
+  if(pw==="HosaForAll1!"){ APP_UNLOCKED = true; return true; }
+  alert("Incorrect passcode.");
+  return false;
+}
+
+function showScreen(k){
+  if(!requireAccess(k)) return;
+  currentScreen = k; screens.forEach(s => $(`#screen-${s}`).classList.toggle("hidden", s!==k));
+  rerenderNav();
+  if(k==="members") renderMembers();
+  if(k==="officer") renderOfficer();
+  if(k==="memberMeet") renderMemberMeet();
+  if(k==="calendar") renderCalendar();
+  if(k==="blood") renderBlood();
+  if(k==="budget") renderBudget();
+  if(k==="competition") renderCompetition();
+  if(k==="imports") renderImports();
+  if(k==="settings") renderSettings();
+}
+
+// ---------- Portal tiles ----------
+function renderPortal(){
+  const tiles = [
+    ["members","Members","Roster, dues, forms, attendance, points & strikes + reports"],
+    ["officer","Officer Meetings","Notes, links, general & assigned tasks"],
+    ["memberMeet","Member Meetings","Notes, links, # present, send-outs"],
+    ["calendar","Calendar","Plan the year"],
+    ["blood","Blood Drives","Donors & Volunteers check‑in/out"],
+    ["budget","Budget","Transactions, categories, summary & imports"],
+    ["competition","Competition","Event preferences & assignments (limits)"],
+    ["imports","Imports","Google Forms CSV — preview & sort"],
+    ["settings","Settings","Access, years, points, chapter info"],
+  ];
+  const el = $("#portalTiles"); el.innerHTML="";
+  tiles.forEach(([k,title,sub])=>{
+    const div = document.createElement("div"); div.className="tile";
+    div.innerHTML = `<div style="font-weight:600;margin-bottom:4px">${title}</div><div class="small">${sub}</div>`;
+    div.onclick = () => showScreen(k);
+    el.appendChild(div);
+  });
+}
+
+// ---------- Members ----------
+let memberSelected = null;
+function renderMembers(){
+  const rosterBtn = $('#screen-members .tabbar [data-subtab="roster"]');
+  const reportsBtn = $('#screen-members .tabbar [data-subtab="reports"]');
+  const show = tab => { $("#members-roster").classList.toggle("hidden", tab!=="roster"); $("#members-reports").classList.toggle("hidden", tab!=="reports"); };
+  rosterBtn.onclick = () => show("roster"); reportsBtn.onclick = () => show("reports"); show("roster");
+
+  const listEl = $("#memberList"); const qEl = $("#memberSearch"); const addEl = $("#memberAddBtn"); const nameEl = $("#memberNewName");
+  function drawList(){
+    const q = qEl.value.trim().toLowerCase();
+    const rows = getY().members.filter(m => !q || m.name.toLowerCase().includes(q));
+    listEl.innerHTML = "";
+    rows.forEach(m => {
+      const row = document.createElement("div");
+      row.className = "row";
+      row.innerHTML = `<button class="btn grow">${m.name}</button><span class="badge">${m.removed ? "Removed" : (m.strikes||0) + " strikes"}</span><button class="btn warn">Delete</button>`;
+      row.querySelector(".btn.grow").onclick = () => { memberSelected = m.id; drawDetail(); };
+      row.querySelector(".btn.warn").onclick = () => { getY().members = getY().members.filter(x=>x.id!==m.id); save(state); drawList(); drawDetail(); };
+      listEl.appendChild(row);
+    });
+  }
+  qEl.oninput = drawList;
+  addEl.onclick = () => {
+    const n = nameEl.value.trim(); if(!n) return;
+    getY().members.push({ id:uid(), name:n, formsSubmitted:false, duesPaid:false, points:0, pointsLog:[], attendance:{}, notes:"", strikes:0, removed:false });
+    nameEl.value=""; save(state); drawList();
+  };
+  drawList();
+
+  function drawDetail(){
+    const wrap = $("#memberDetail");
+    const m = getY().members.find(x=>x.id===memberSelected);
+    if(!m){ wrap.innerHTML = "<div class='small'>Select a member.</div>"; return; }
+    const meetings = getY().memberMeetings.slice().sort((a,b)=> a.dateISO<b.dateISO?1:-1);
+    const attendedCount = meetings.filter(mt => m.attendance && m.attendance[mt.id]).length;
+
+    wrap.innerHTML = `
+      <div class="row" style="justify-content:space-between">
+        <div><h3 style="margin:0">${m.name}</h3><div class="small">All actions for this member are available here.</div></div>
+        <div class="small">Points: <b>${m.points||0}</b> • Meetings: <b>${attendedCount}</b></div>
+      </div>
+      ${m.strikes>=3 && !m.removed ? `<div class="small danger mt8">Reached 3 strikes. Consider removal or clear strikes.</div>` : ""}
+      <div class="grid grid-3 mt12">
+        <div class="card">
+          <h4>Status</h4>
+          <div class="row mt8"><label class="grow small">Legal Forms Submitted</label><button class="btn" id="tog-forms">${m.formsSubmitted?"Yes":"No"}</button></div>
+          <div class="row mt8"><label class="grow small">Dues Paid</label><button class="btn" id="tog-dues">${m.duesPaid?"Yes":"No"}</button></div>
+          <div class="row mt8"><label class="grow small">Strikes</label>
+            <button class="btn" id="strike-plus">+1</button>
+            <button class="btn" id="strike-clear">Clear</button>
+            <span class="badge">${m.strikes||0}</span>
+            <button class="btn warn" id="mark-removed">${m.removed?"Removed":"Mark Removed"}</button>
+          </div>
+        </div>
+        <div class="card">
+          <h4>Quick Points</h4>
+          <div id="presetBtns" class="row mt8"></div>
+          <div class="row mt8">
+            <input id="pt-val" class="input" type="number" value="1" style="width:80px">
+            <input id="pt-reason" class="input grow" placeholder="Reason (optional)">
+            <button class="btn" id="pt-add">Add</button>
+            <button class="btn" id="pt-sub">Subtract</button>
+          </div>
+        </div>
+        <div class="card">
+          <h4>Attendance (Member Meetings)</h4>
+          ${meetings.length===0 ? `<div class="small">No member meetings yet.</div>` : `
+            <div class="row mt8"><select id="att-meet" class="input">${meetings.map(mt=>`<option value="${mt.id}">${fmtDate(mt.dateISO)} ${mt.time?("• "+mt.time):""} ${mt.location?("• "+mt.location):""}</option>`).join("")}</select>
+            <button class="btn" id="att-toggle">${m.attendance && m.attendance[meetings[0].id] ? "Mark Absent" : "Mark Present"}</button></div>`}
+        </div>
+      </div>
+      <div class="card mt12">
+        <h4>Points Log</h4>
+        <div style="max-height:40vh;overflow:auto" class="mt8">
+          <table><thead><tr><th>Date</th><th>Reason</th><th>Δ</th></tr></thead>
+          <tbody id="pt-log">${(m.pointsLog||[]).slice().reverse().map(l=>`<tr><td>${fmtDate(l.date)}</td><td>${l.reason}</td><td>${l.delta>0?("+"+l.delta):l.delta}</td></tr>`).join("")}</tbody></table>
+        </div>
+      </div>
+    `;
+    $("#tog-forms").onclick = ()=>{ m.formsSubmitted=!m.formsSubmitted; save(state); drawDetail(); };
+    $("#tog-dues").onclick = ()=>{ m.duesPaid=!m.duesPaid; save(state); drawDetail(); };
+    $("#strike-plus").onclick = ()=>{ m.strikes=(m.strikes||0)+1; save(state); if(m.strikes>=3) alert(`${m.name} has reached 3 strikes. Consider removing this member.`); drawDetail(); };
+    $("#strike-clear").onclick = ()=>{ m.strikes=0; save(state); drawDetail(); };
+    $("#mark-removed").onclick = ()=>{ m.removed = !m.removed; save(state); drawList(); drawDetail(); };
+    const pWrap = $("#presetBtns"); pWrap.innerHTML = "";
+    getY().presets.forEach(p=>{ const b=document.createElement("button"); b.className="btn"; b.textContent = `+${p.points} ${p.label}`; b.onclick = ()=> addPoints(p.points, p.label); pWrap.appendChild(b); });
+    function addPoints(delta, reason){ if(!delta) return; m.points=(m.points||0)+delta; m.pointsLog.push({ id:uid(), date:todayISO(), reason, delta }); save(state); drawDetail(); }
+    $("#pt-add").onclick = ()=>{ const v=Number($("#pt-val").value||0); if(!isFinite(v)||v===0) return; addPoints(v, $("#pt-reason").value||"Custom"); };
+    $("#pt-sub").onclick = ()=>{ const v=Number($("#pt-val").value||0); if(!isFinite(v)||v===0) return; addPoints(-v, $("#pt-reason").value||"Adjustment"); };
+    if(meetings.length){
+      const sel=$("#att-meet"); const btn=$("#att-toggle");
+      const sync = ()=>{ const id=sel.value; const present= !!(m.attendance && m.attendance[id]); btn.textContent = present?"Mark Absent":"Mark Present"; };
+      sel.onchange = sync; sync();
+      btn.onclick = ()=>{ const id=sel.value; m.attendance = m.attendance||{}; if(m.attendance[id]) delete m.attendance[id]; else m.attendance[id]=true; save(state); sync(); };
+    }
+  }
+
+  $("#exportCSVBtn").onclick = ()=>{
+    const rows = getY().members.map(m => {
+      const mtCount = getY().memberMeetings.filter(mt => m.attendance && m.attendance[mt.id]).length;
+      return { Name:m.name, Forms:m.formsSubmitted?"Yes":"No", Dues:m.duesPaid?"Yes":"No", Meetings:String(mtCount), Points:String(m.points||0), Strikes:String(m.strikes||0), Removed:m.removed?"Yes":"No" };
+    });
+    const header = Object.keys(rows[0]||{Name:"",Forms:"",Dues:"",Meetings:"",Points:"",Strikes:"",Removed:""});
+    const csv = [header, ...rows.map(r => header.map(h => `"${String(r[h]??"").replaceAll('"','""')}"`))].map(r=>r.join(",")).join("\n");
+    const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"})); a.download=`hosa-report-${state.currentYear}.csv`; a.click(); URL.revokeObjectURL(a.href);
+  };
+  drawDetail();
+}
+
+// ---------- Officer Meetings ----------
+const OFFICERS = ["Aarav","Saanvi","Sai","Sahita","Jeslyn","Maddie"];
+function renderOfficer(){
+  $("#off-date").value = todayISO();
+  $("#off-add").onclick = ()=>{
+    getY().officerMeetings.push({ id:uid(), dateISO: $("#off-date").value, time: $("#off-time").value, location: $("#off-loc").value, present:[], absent:[], notes:"", length:"", generalTasks:"", links:[], tasks:[] });
+    save(state); fillOffSelect(true);
+  };
+  $("#off-link-add").onclick = ()=>{
+    const mt = curOff(); if(!mt) return;
+    const label=$("#off-link-label").value||"Link"; const url=$("#off-link-url").value||"";
+    if(url){ mt.links.push({ id:uid(), label, url }); save(state); editOff(mt.id); $("#off-link-label").value=""; $("#off-link-url").value=""; }
+  };
+  $("#off-task-add").onclick = ()=>{
+    const mt=curOff(); if(!mt) return;
+    const who=$("#off-task-who").value; const t=$("#off-task-text").value.trim(); if(!t) return;
+    mt.tasks.push({ id:uid(), assignee:who, task:t, done:false }); save(state); editOff(mt.id); $("#off-task-text").value="";
+  };
+  $("#off-select").onchange = ()=> editOff($("#off-select").value);
+  fillOffSelect(false);
+}
+function fillOffSelect(selectLast){
+  const list = getY().officerMeetings.slice().sort((a,b)=> a.dateISO<b.dateISO?1:-1);
+  const sel=$("#off-select"); sel.innerHTML = list.map(m=>`<option value="${m.id}">${fmtDate(m.dateISO)} ${m.time?("• "+m.time):""} ${m.location?("• "+m.location):""}</option>`).join("");
+  if(selectLast && list[0]) sel.value=list[0].id;
+  $("#off-editor").classList.toggle("hidden", !list.length);
+  const who=$("#off-task-who"); who.innerHTML = OFFICERS.map(o=>`<option>${o}</option>`).join("");
+  if(list.length) editOff(sel.value);
+}
+function curOff(){ const id=$("#off-select").value; return getY().officerMeetings.find(x=>x.id===id); }
+function editOff(id){
+  const mt = getY().officerMeetings.find(x=>x.id===id); if(!mt) return;
+  $("#off-editor").classList.remove("hidden");
+  $("#off-notes").value = mt.notes; $("#off-length").value = mt.length; $("#off-gen").value = mt.generalTasks;
+  $("#off-notes").oninput = e=>{ mt.notes=e.target.value; save(state); };
+  $("#off-length").oninput = e=>{ mt.length=e.target.value; save(state); };
+  $("#off-gen").oninput = e=>{ mt.generalTasks=e.target.value; save(state); };
+  const ul=$("#off-links"); ul.innerHTML=""; mt.links.forEach(l=>{ const li=document.createElement("li"); li.innerHTML=`<a href="${l.url}" target="_blank">${l.label}</a> <span class="small">${l.url}</span>`; ul.appendChild(li); });
+  const att=$("#off-att"); att.innerHTML=""; OFFICERS.forEach(o=>{
+    const wrap=document.createElement("label"); wrap.className="small";
+    wrap.innerHTML = `<input type="checkbox" ${mt.present.includes(o)?'checked':''}> ${o}`;
+    wrap.querySelector("input").onchange = e => { if(e.target.checked){ if(!mt.present.includes(o)) mt.present.push(o); mt.absent = mt.absent.filter(x=>x!==o); } else { mt.present = mt.present.filter(x=>x!==o); } save(state); };
+    att.appendChild(wrap);
+  });
+  const ul2=$("#off-tasks"); ul2.innerHTML=""; mt.tasks.forEach(t=>{
+    const li = document.createElement("li");
+    li.innerHTML = `<label><input type="checkbox" ${t.done?'checked':''}> ${t.task}</label> <span class="badge">${t.assignee}</span>`;
+    li.querySelector("input").onchange = e => { t.done = e.target.checked; save(state); };
+    ul2.appendChild(li);
+  });
+}
+
+// ---------- Member Meetings ----------
+function renderMemberMeet(){
+  $("#mm-date").value = todayISO();
+  $("#mm-add").onclick = ()=>{
+    getY().memberMeetings.push({ id:uid(), dateISO: $("#mm-date").value, time: $("#mm-time").value, location: $("#mm-loc").value, minutes:"", length:"", links:[], headcount:0, toSend:"" });
+    save(state); fillMMSelect(true);
+  };
+  $("#mm-link-add").onclick = ()=>{
+    const mt = curMM(); if(!mt) return;
+    const label=$("#mm-link-label").value||"Link"; const url=$("#mm-link-url").value||"";
+    if(url){ mt.links.push({ id:uid(), label, url }); save(state); editMM(mt.id); $("#mm-link-label").value=""; $("#mm-link-url").value=""; }
+  };
+  $("#mm-select").onchange = ()=> editMM($("#mm-select").value);
+  fillMMSelect(false);
+}
+function fillMMSelect(selectLast){
+  const list = getY().memberMeetings.slice().sort((a,b)=> a.dateISO<b.dateISO?1:-1);
+  const sel=$("#mm-select"); sel.innerHTML = list.map(m=>`<option value="${m.id}">${fmtDate(m.dateISO)} ${m.time?("• "+m.time):""} ${m.location?("• "+m.location):""}</option>`).join("");
+  if(selectLast && list[0]) sel.value=list[0].id;
+  $("#mm-editor").classList.toggle("hidden", !list.length);
+  if(list.length) editMM(sel.value);
+}
+function curMM(){ const id=$("#mm-select").value; return getY().memberMeetings.find(x=>x.id===id); }
+function editMM(id){
+  const mt = getY().memberMeetings.find(x=>x.id===id); if(!mt) return;
+  $("#mm-editor").classList.remove("hidden");
+  $("#mm-notes").value=mt.minutes; $("#mm-head").value=mt.headcount; $("#mm-send").value=mt.toSend;
+  $("#mm-notes").oninput = e=>{ mt.minutes=e.target.value; save(state); };
+  $("#mm-head").oninput = e=>{ mt.headcount=Number(e.target.value||0); save(state); };
+  $("#mm-send").oninput = e=>{ mt.toSend=e.target.value; save(state); };
+  const ul=$("#mm-links"); ul.innerHTML=""; mt.links.forEach(l=>{ const li=document.createElement("li"); li.innerHTML=`<a href="${l.url}" target="_blank">${l.label}</a> <span class="small">${l.url}</span>`; ul.appendChild(li); });
+}
+
+// ---------- Calendar (View/Edit only) ----------
+function renderCalendar(){
+  $("#cal-date").value = todayISO();
+  $("#yearLabel").textContent = state.currentYear;
+  $("#cal-add").onclick = ()=>{
+    const ev = { id:uid(), dateISO: $("#cal-date").value, title: $("#cal-title").value.trim(), type: $("#cal-type").value, notes: $("#cal-notes").value.trim() };
+    if(!ev.dateISO || !ev.title) return;
+    getY().calendar.events.push(ev); save(state); drawCalTable();
+    $("#cal-title").value=""; $("#cal-notes").value="";
+  };
+  drawCalTable();
+}
+function drawCalTable(){
+  const tb = $("#cal-table"); const evs = getY().calendar.events.slice().sort((a,b)=> a.dateISO<b.dateISO? -1:1);
+  tb.innerHTML = evs.map(e => `<tr><td>${fmtDate(e.dateISO)}</td><td>${e.title}</td><td>${e.type}</td><td>${e.notes||""}</td><td><button class="btn warn" data-del="${e.id}">Delete</button></td></tr>`).join("");
+  tb.querySelectorAll("[data-del]").forEach(btn => btn.onclick = ()=>{ getY().calendar.events = getY().calendar.events.filter(x=>x.id!==btn.getAttribute("data-del")); save(state); drawCalTable(); });
+}
+
+// ---------- Blood Drives ----------
+function renderBlood(){
+  $("#bd-date").value = todayISO();
+  $("#bd-add").onclick = ()=>{
+    getY().bloodDrives.push({ id:uid(), title: $("#bd-title").value||"Blood Drive", dateISO: $("#bd-date").value, donors:[], volunteers:[] });
+    save(state); fillBDSelect(true);
+  };
+  $("#bd-select").onchange = ()=> editBD($("#bd-select").value);
+  $("#bd-add-donor").onclick = ()=>{ const dr=curBD(); if(!dr) return; dr.donors.push({ id:uid(), first:"", last:"", checkIn:"", checkOut:"", eligible:false, status:"Waiting", bus:"" }); save(state); editBD(dr.id); };
+  $("#bd-add-vol").onclick = ()=>{ const dr=curBD(); if(!dr) return; dr.volunteers.push({ id:uid(), first:"", last:"", checkIn:"", checkOut:"" }); save(state); editBD(dr.id); };
+  fillBDSelect(false);
+}
+function fillBDSelect(selectLast){
+  const list = getY().bloodDrives.slice().sort((a,b)=> a.dateISO<b.dateISO?1:-1);
+  const sel=$("#bd-select"); sel.innerHTML = list.map(d=>`<option value="${d.id}">${fmtDate(d.dateISO)} • ${d.title}</option>`).join("");
+  $("#bd-editor").classList.toggle("hidden", !list.length);
+  if(selectLast && list[0]) sel.value=list[0].id;
+  if(list.length) editBD(sel.value);
+}
+function curBD(){ const id=$("#bd-select").value; return getY().bloodDrives.find(x=>x.id===id); }
+function editBD(id){
+  const dr = getY().bloodDrives.find(x=>x.id===id); if(!dr) return;
+  const dTb=$("#bd-donors"); dTb.innerHTML = dr.donors.map(d=>`
+    <tr class="${(d.status==='Complete')?'row-ok':(d.status==='Ineligible')?'row-bad':'row-warn'}">
+      <td><input class="input" value="${d.first}"></td>
+      <td><input class="input" value="${d.last}"></td>
+      <td><input class="input" type="time" value="${d.checkIn}"></td>
+      <td><input class="input" type="time" value="${d.checkOut}"></td>
+      <td style="text-align:center"><input type="checkbox" ${d.eligible?'checked':''}></td>
+      <td><select class="input">
+            <option${d.status==='Waiting'?' selected':''}>Waiting</option>
+            <option${d.status==='Donating'?' selected':''}>Donating</option>
+            <option${d.status==='Resting'?' selected':''}>Resting</option>
+            <option${d.status==='Complete'?' selected':''}>Complete</option>
+            <option${d.status==='Ineligible'?' selected':''}>Ineligible</option>
+          </select></td>
+      <td><input class="input" value="${d.bus}" placeholder="Bus #"></td>
+      <td><button class="btn warn" data-del="${d.id}">Delete</button></td>
+    </tr>`).join("");
+  const totEl = document.getElementById('bd-total-complete'); if(totEl) totEl.textContent = dr.donors.filter(x=>x.status==='Complete').length;
+  Array.from(dTb.querySelectorAll("tr")).forEach((tr,i)=>{
+    const dn = dr.donors[i];
+    const inputs = tr.querySelectorAll("input,select,button");
+    const f=inputs[0], l=inputs[1], ci=inputs[2], co=inputs[3], el=inputs[4], st=inputs[5], b=inputs[6], del=inputs[7];
+    f.oninput = e=>{ dn.first=e.target.value; save(state); };
+    l.oninput = e=>{ dn.last=e.target.value; save(state); };
+    ci.oninput = e=>{ dn.checkIn=e.target.value; save(state); };
+    co.oninput = e=>{ dn.checkOut=e.target.value; save(state); };
+    el.onchange = e=>{ dn.eligible=e.target.checked; save(state); editBD(dr.id); };
+    st.onchange = e=>{ dn.status=e.target.value; save(state); editBD(dr.id); };
+    b.oninput = e=>{ dn.bus=e.target.value; save(state); };
+    del.onclick = ()=>{ dr.donors = dr.donors.filter(x=>x.id!==dn.id); save(state); editBD(dr.id); };
+  });
+
+  const vTb=$("#bd-vols"); vTb.innerHTML = dr.volunteers.map(v=>`
+    <tr>
+      <td><input class="input" value="${v.first}"></td>
+      <td><input class="input" value="${v.last}"></td>
+      <td><input class="input" type="time" value="${v.checkIn}"></td>
+      <td><input class="input" type="time" value="${v.checkOut}"></td>
+      <td><button class="btn warn" data-del="${v.id}">Delete</button></td>
+    </tr>`).join("");
+  Array.from(vTb.querySelectorAll("tr")).forEach((tr,i)=>{
+    const vv = dr.volunteers[i];
+    const [f,l,ci,co,del] = tr.querySelectorAll("input,button");
+    f.oninput = e=>{ vv.first=e.target.value; save(state); };
+    l.oninput = e=>{ vv.last=e.target.value; save(state); };
+    ci.oninput = e=>{ vv.checkIn=e.target.value; save(state); };
+    co.oninput = e=>{ vv.checkOut=e.target.value; save(state); };
+    del.onclick = ()=>{ dr.volunteers = dr.volunteers.filter(x=>x.id!==vv.id); save(state); editBD(dr.id); };
+  });
+}
+
+
+
+// ---------- Competition ----------
+function compData(){ const y=getY(); y.competition = y.competition || { events:[], prefs:{}, memberAssign:{}, assignments:{}, maxPerEvent:2 }; return y.competition; }
+
+function renderCompetition(){
+  const comp = compData();
+  // tabs
+  const show = tab=>{
+    $("#comp-prefs").classList.toggle("hidden", tab!=="prefs");
+    $("#comp-assign").classList.toggle("hidden", tab!=="assign");
+    $("#comp-events").classList.toggle("hidden", tab!=="events");
+    $("#comp-export").classList.toggle("hidden", tab!=="export");
+  };
+  $$('#screen-competition [data-ctab]').forEach(b=> b.onclick = ()=> show(b.getAttribute('data-ctab')));
+  show("prefs");
+
+  // prefs
+  drawPrefs();
+
+  // assignments
+  $("#comp-limit").textContent = comp.maxPerEvent;
+  const evSel = $("#comp-event"); evSel.innerHTML = comp.events.map(e=>`<option>${e}</option>`).join("");
+  $("#comp-clear-event").onclick = ()=>{
+    const e = evSel.value; if(!e) return;
+    comp.assignments[e] = []; for(const mid in comp.memberAssign){ if(comp.memberAssign[mid]===e) comp.memberAssign[mid]=""; }
+    save(state); drawAssign();
+  };
+  $("#comp-q").oninput = drawAssign;
+  $("#comp-filter-pref").onchange = drawAssign;
+  drawAssign();
+
+  // events
+  drawEvents();
+
+  // exports
+  $("#comp-export-prefs").onclick = exportPrefsCSV;
+  $("#comp-export-assign").onclick = exportAssignCSV;
+}
+
+function drawPrefs(){
+  const comp = compData();
+  const tb = $("#comp-pref-rows");
+  const members = getY().members.slice().sort((a,b)=> a.name.localeCompare(b.name));
+  if(!members.length){ tb.innerHTML = "<tr><td colspan='6' class='small'>No members yet.</td></tr>"; return; }
+  tb.innerHTML = members.map(m=>{
+    const p = comp.prefs[m.id] || ["","","","",""];
+    return `<tr>
+      <td>${m.name}</td>
+      <td><input class="input" value="${p[0]||""}"></td>
+      <td><input class="input" value="${p[1]||""}"></td>
+      <td><input class="input" value="${p[2]||""}"></td>
+      <td><input class="input" value="${p[3]||""}"></td>
+      <td><input class="input" value="${p[4]||""}"></td>
+    </tr>`;
+  }).join("");
+  Array.from(tb.querySelectorAll("tr")).forEach((tr,i)=>{
+    const m = getY().members.slice().sort((a,b)=> a.name.localeCompare(b.name))[i];
+    const inputs = tr.querySelectorAll("input");
+    const set = ()=>{ comp.prefs[m.id] = Array.from(inputs).map(x=>x.value.trim()); save(state); };
+    inputs.forEach(inp => inp.oninput = set);
+  });
+}
+
+function drawAssign(){
+  const comp = compData();
+  const members = getY().members.slice().sort((a,b)=> a.name.localeCompare(b.name));
+  const evSel = $("#comp-event"); const evt = evSel.value || (comp.events[0]||"");
+  if(evt && evSel.value!==evt){ evSel.value=evt; }
+  const list = $("#comp-assign-rows");
+  const q = ($("#comp-q").value||"").toLowerCase();
+  const filterPref = $("#comp-filter-pref").checked;
+  const assigned = comp.assignments[evt] || [];
+  $("#comp-assigned-count").textContent = assigned.length;
+
+  list.innerHTML = members
+    .filter(m => !q || m.name.toLowerCase().includes(q))
+    .filter(m => {
+      if(!filterPref) return true;
+      const p=(comp.prefs[m.id]||[]).map(x=>x.toLowerCase());
+      return p.includes((evt||"").toLowerCase());
+    })
+    .map(m=>{
+      const pref = (comp.prefs[m.id]||[]).filter(x=>x).join(", ");
+      const assignedEvent = comp.memberAssign[m.id] || "";
+      const canAssign = (assignedEvent===evt || !assignedEvent);
+      const disabled = (!canAssign) ? "disabled" : "";
+      return `<tr>
+        <td>${m.name}</td>
+        <td class="small">${pref||"<span class='small'>—</span>"}</td>
+        <td>${assignedEvent || "<span class='small'>—</span>"}</td>
+        <td>
+          <button class="btn" data-assign="${m.id}" ${disabled}>Assign to "${evt||""}"</button>
+          <button class="btn warn" data-unassign="${m.id}">Unassign</button>
+        </td>
+      </tr>`;
+    }).join("");
+
+  // bind
+  list.querySelectorAll("button[data-assign]").forEach(btn=>{
+    btn.onclick = ()=>{
+      const mid = btn.getAttribute("data-assign");
+      if(!evt) return alert("Select an event first.");
+      const current = comp.assignments[evt] || [];
+      if(current.length >= comp.maxPerEvent && (comp.memberAssign[mid]||"")!==evt){
+        alert(`Limit reached for ${evt}. Max per event is ${comp.maxPerEvent}. Change this in Settings → Competition Settings.`);
+        return;
+      }
+      // remove from previous event if assigned
+      const prev = comp.memberAssign[mid];
+      if(prev && prev!==evt){ comp.assignments[prev] = (comp.assignments[prev]||[]).filter(x=>x!==mid); }
+      comp.memberAssign[mid] = evt;
+      if(!current.includes(mid)) current.push(mid);
+      comp.assignments[evt] = current;
+      save(state); drawAssign();
+    };
+  });
+  list.querySelectorAll("button[data-unassign]").forEach(btn=>{
+    btn.onclick = ()=>{
+      const mid = btn.getAttribute("data-unassign");
+      const prev = comp.memberAssign[mid];
+      if(prev){ comp.assignments[prev] = (comp.assignments[prev]||[]).filter(x=>x!==mid); }
+      comp.memberAssign[mid] = "";
+      save(state); drawAssign();
+    };
+  });
+}
+
+function drawEvents(){
+  const comp = compData();
+  const ul = $("#comp-event-list");
+  const evSel = $("#comp-event");
+  $("#comp-new-event").value="";
+  $("#comp-add-event").onclick = ()=>{
+    const n = $("#comp-new-event").value.trim(); if(!n) return;
+    if(!comp.events.includes(n)) comp.events.push(n);
+    save(state); drawEvents(); renderCompetition();
+  };
+  ul.innerHTML = comp.events.map(e=>`<li class="row"><span class="grow">${e}</span><span class="small">Assigned: ${(comp.assignments[e]||[]).length}/${comp.maxPerEvent}</span><button class="btn warn" data-del="${e}">Delete</button></li>`).join("");
+  ul.querySelectorAll("button[data-del]").forEach(btn=>{
+    btn.onclick = ()=>{
+      const e = btn.getAttribute("data-del");
+      if(!confirm("Delete event '"+e+"'?")) return;
+      delete comp.assignments[e];
+      comp.events = comp.events.filter(x=>x!==e);
+      // clear members assigned to this event
+      for(const mid in comp.memberAssign){ if(comp.memberAssign[mid]===e) comp.memberAssign[mid]=""; }
+      save(state); drawEvents(); renderCompetition();
+    };
+  });
+  evSel.innerHTML = comp.events.map(e=>`<option>${e}</option>`).join("");
+}
+
+function exportPrefsCSV(){
+  const comp = compData();
+  const members = getY().members.slice().sort((a,b)=> a.name.localeCompare(b.name));
+  const header = ["Member","Choice 1","Choice 2","Choice 3","Choice 4","Choice 5"];
+  const rows = members.map(m=>{
+    const p = comp.prefs[m.id] || ["","","","",""];
+    return [m.name, ...p];
+  });
+  const csv = [header, ...rows].map(r=>r.map(x=>`"${String(x).replaceAll('"','""')}"`).join(",")).join("\n");
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"})); a.download=`competition-preferences-${state.currentYear}.csv`; a.click(); URL.revokeObjectURL(a.href);
+}
+function exportAssignCSV(){
+  const comp = compData();
+  const members = getY().members.slice().sort((a,b)=> a.name.localeCompare(b.name));
+  const header = ["Member","Assigned Event"];
+  const rows = members.map(m=>[m.name, comp.memberAssign[m.id]||""]);
+  const csv = [header, ...rows].map(r=>r.map(x=>`"${String(x).replaceAll('"','""')}"`).join(",")).join("\n");
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"})); a.download=`competition-assignments-${state.currentYear}.csv`; a.click(); URL.revokeObjectURL(a.href);
+}
+
+// ---------- Budget ----------
+function getBudget(){ const y=getY(); y.budgets = y.budgets || {accounts:[{id:uid(), name:"General", categories:["Marketing","Supplies","Travel","Fundraising","Other"], transactions:[]}], currentAccount:null}; if(!y.budgets.currentAccount) y.budgets.currentAccount = y.budgets.accounts[0].id; return y.budgets; }
+function bAccts(){ return getBudget().accounts; }
+function bCurrent(){ const b=getBudget(); return b.accounts.find(a=>a.id===b.currentAccount) || b.accounts[0]; }
+
+function renderBudget(){
+  // tabbing
+  const show = tab=>{
+    $("#budget-tx").classList.toggle("hidden", tab!=="tx");
+    $("#budget-summary").classList.toggle("hidden", tab!=="summary");
+    $("#budget-cats").classList.toggle("hidden", tab!=="categories");
+    $("#budget-import").classList.toggle("hidden", tab!=="import");
+  };
+  $$('#screen-budget [data-btab]').forEach(b => b.onclick = ()=> show(b.getAttribute('data-btab')));
+  show("tx");
+
+  // accounts
+  const b = getBudget();
+  const sel = $("#b-acct"); sel.innerHTML = bAccts().map(a=>`<option value="${a.id}" ${a.id===b.currentAccount?'selected':''}>${a.name}</option>`).join("");
+  sel.onchange = e=>{ b.currentAccount=e.target.value; save(state); renderBudget(); };
+  $("#b-acc-add").onclick = ()=>{
+    const n = prompt("Account name"); if(!n) return;
+    bAccts().push({ id:uid(), name:n, categories:["Marketing","Supplies","Travel","Fundraising","Other"], transactions:[] });
+    b.currentAccount = bAccts()[bAccts().length-1].id; save(state); renderBudget();
+  };
+
+  // categories dropdowns
+  const acc = bCurrent();
+  const catSel = $("#b-cat"); catSel.innerHTML = acc.categories.map(c=>`<option>${c}</option>`).join("");
+  const fCat = $("#b-f-cat"); fCat.innerHTML = `<option value="">(All)</option>` + acc.categories.map(c=>`<option>${c}</option>`).join("");
+
+  // add transaction
+  $("#b-date").value = todayISO();
+  $("#b-add").onclick = ()=>{
+    const inc = Number($("#b-inc").value || 0), exp = Number($("#b-exp").value || 0);
+    const row = { id:uid(), date: $("#b-date").value, desc: $("#b-desc").value.trim(), category: $("#b-cat").value, income: inc, expense: exp, notes: $("#b-notes").value.trim() };
+    if(!row.date || !row.desc) return alert("Please provide date and description.");
+    acc.transactions.push(row); save(state); drawTx(); $("#b-desc").value=""; $("#b-inc").value=""; $("#b-exp").value=""; $("#b-notes").value="";
+  };
+
+  // filters
+  $("#b-f-from").value = ""; $("#b-f-to").value=""; $("#b-f-q").value="";
+  $("#b-f-clear").onclick = ()=>{ $("#b-f-from").value=""; $("#b-f-to").value=""; $("#b-f-cat").value=""; $("#b-f-q").value=""; drawTx(); };
+
+  // export
+  $("#b-export").onclick = ()=>{
+    const rows = computeRows();
+    const header = ["Date","Description","Category","Income (+)","Expense (-)","Balance","Extra Notes"];
+    const csv = [header, ...rows.map(r => [r.date, r.desc, r.category, r.income.toFixed(2), r.expense.toFixed(2), r.balance.toFixed(2), r.notes||""] )]
+      .map(r=>r.map(x=>`"${String(x).replaceAll('"','""')}"`).join(",")).join("\n");
+    const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"})); a.download=`budget-${state.currentYear}-${acc.name.replace(/\W+/g,'_')}.csv`; a.click(); URL.revokeObjectURL(a.href);
+  };
+
+  // summary account selectors
+  $("#b-s-acc").innerHTML = sel.innerHTML; $("#b-s-acc").value = b.currentAccount;
+  $("#b-s-from").value = ""; $("#b-s-to").value="";
+  $("#b-s-apply").onclick = ()=> drawSummary();
+
+  // categories manager
+  drawCats();
+
+  // import
+  $("#b-prev").onclick = ()=> previewImport();
+  $("#b-save").onclick = ()=> saveImport();
+
+  drawTx(); drawSummary();
+}
+
+function computeRows(){
+  const acc = bCurrent();
+  // filters
+  const ffrom = $("#b-f-from").value, fto=$("#b-f-to").value, fcat=$("#b-f-cat").value, fq=$("#b-f-q").value.trim().toLowerCase();
+  let rows = acc.transactions.slice().sort((a,b)=> (a.date||'') < (b.date||'') ? -1 : 1);
+  rows = rows.filter(r => (!ffrom || (r.date && r.date>=ffrom)) && (!fto || (r.date && r.date<=fto)) && (!fcat || r.category===fcat) && (!fq || (r.desc||'').toLowerCase().includes(fq)));
+  let running = 0;
+  return rows.map(r=>{ running += (r.income||0) - (r.expense||0); return { ...r, balance: running }; });
+}
+
+function drawTx(){
+  const acc = bCurrent();
+  const rows = computeRows();
+  const tb = $("#b-rows");
+  tb.innerHTML = rows.map(r => `
+    <tr>
+      <td>${r.date||""}</td>
+      <td><input class="input" value="${r.desc||""}"></td>
+      <td>
+        <select class="input">${acc.categories.map(c=>`<option ${r.category===c?'selected':''}>${c}</option>`).join("")}</select>
+      </td>
+      <td><input class="input" type="number" step="0.01" value="${(r.income||0).toFixed(2)}"></td>
+      <td><input class="input" type="number" step="0.01" value="${(r.expense||0).toFixed(2)}"></td>
+      <td>${r.balance.toFixed(2)}</td>
+      <td><input class="input" value="${r.notes||""}"></td>
+      <td><button class="btn warn" data-del="${r.id}">Delete</button></td>
+    </tr>`).join("");
+  // bind
+  Array.from(tb.querySelectorAll("tr")).forEach((tr,i)=>{
+    const real = computeRows()[i]; // map to display order
+    const idx = bCurrent().transactions.findIndex(x=>x.id===real.id);
+    const [desc, catSel, inc, exp, , notes, del] = [tr.querySelectorAll("input")[0], tr.querySelector("select"), tr.querySelectorAll("input")[1], tr.querySelectorAll("input")[2], null, tr.querySelectorAll("input")[3], tr.querySelector("button")];
+    desc.oninput = e=>{ bCurrent().transactions[idx].desc=e.target.value; save(state); };
+    catSel.onchange = e=>{ bCurrent().transactions[idx].category=e.target.value; save(state); };
+    inc.oninput = e=>{ bCurrent().transactions[idx].income=Number(e.target.value||0); save(state); drawTx(); };
+    exp.oninput = e=>{ bCurrent().transactions[idx].expense=Number(e.target.value||0); save(state); drawTx(); };
+    notes.oninput = e=>{ bCurrent().transactions[idx].notes=e.target.value; save(state); };
+    del.onclick = ()=>{ bCurrent().transactions.splice(idx,1); save(state); drawTx(); drawSummary(); };
+  });
+  const balance = bCurrent().transactions.reduce((s,r)=> s + (r.income||0) - (r.expense||0), 0);
+  $("#b-balance").textContent = "$" + balance.toFixed(2);
+}
+
+function drawSummary(){
+  const accId = $("#b-s-acc").value; const acc = bAccts().find(a=>a.id===accId) || bCurrent();
+  const fromM = $("#b-s-from").value, toM = $("#b-s-to").value;
+  let rows = acc.transactions.slice();
+  // month filter if provided
+  const inMonthRange = (d)=>{
+    if(!fromM && !toM) return true;
+    if(!d) return false;
+    const ym = d.slice(0,7);
+    return (!fromM || ym>=fromM) && (!toM || ym<=toM);
+  };
+  rows = rows.filter(r=>inMonthRange(r.date));
+  const totals = rows.reduce((a,r)=>{ a.inc+=(r.income||0); a.exp+=(r.expense||0); return a; }, {inc:0,exp:0});
+  $("#b-t-inc").textContent = "$"+totals.inc.toFixed(2);
+  $("#b-t-exp").textContent = "$"+totals.exp.toFixed(2);
+  $("#b-t-net").textContent = "$"+(totals.inc - totals.exp).toFixed(2);
+
+  // by category
+  const by = {};
+  rows.forEach(r=>{
+    const c=r.category||"Uncategorized";
+    if(!by[c]) by[c]={inc:0,exp:0};
+    by[c].inc += (r.income||0); by[c].exp += (r.expense||0);
+  });
+  const tb = $("#b-s-cat"); tb.innerHTML = Object.entries(by).map(([c,v])=>`<tr><td>${c}</td><td>${v.inc.toFixed(2)}</td><td>${v.exp.toFixed(2)}</td><td>${(v.inc-v.exp).toFixed(2)}</td></tr>`).join("");
+}
+
+function drawCats(){
+  const acc = bCurrent(), ul=$("#b-cat-list");
+  $("#b-new-cat").value="";
+  ul.innerHTML = acc.categories.map(c=>`<li class="row"><span class="grow">${c}</span><button class="btn warn" data-del="${c}">Delete</button></li>`).join("");
+  $("#b-cat-add").onclick = ()=>{
+    const n = $("#b-new-cat").value.trim(); if(!n) return;
+    if(!acc.categories.includes(n)) acc.categories.push(n);
+    save(state); drawCats(); renderBudget();
+  };
+  ul.querySelectorAll("button[data-del]").forEach(btn=>{
+    btn.onclick = ()=>{
+      const c = btn.getAttribute("data-del");
+      if(!confirm("Delete category '"+c+"'? Existing transactions keep the old category label.")) return;
+      acc.categories = acc.categories.filter(x=>x!==c); save(state); drawCats(); renderBudget();
+    };
+  });
+}
+
+// Import preview/save (supports CSV or simple XLSX with first sheet)
+function previewImport(){
+  const f = $("#b-file").files[0]; if(!f) return alert("Choose a CSV or Excel file.");
+  const isExcel = /\.xlsx?$/i.test(f.name);
+  const reader = new FileReader();
+  reader.onload = e => {
+    let text = e.target.result;
+    if(!isExcel){
+      const {columns, rows} = parseCSV(text);
+      showPrev(columns, rows);
+    } else {
+      alert("Excel preview is limited offline. Export your sheet as CSV first for best results.");
+    }
+  };
+  if(isExcel) reader.readAsBinaryString(f); else reader.readAsText(f);
+}
+function showPrev(columns, rows){
+  $("#b-prev-card").classList.remove("hidden");
+  $("#b-prev-head").innerHTML = "<tr>"+columns.map(c=>`<th>${c}</th>`).join("")+"</tr>";
+  $("#b-prev-body").innerHTML = rows.slice(0,200).map(r=>"<tr>"+columns.map(c=>`<td>${(r[c]??"")}</td>`).join("")+"</tr>").join("");
+}
+function saveImport(){
+  const f = $("#b-file").files[0]; if(!f) return alert("Choose a CSV file.");
+  const reader = new FileReader();
+  reader.onload = e => {
+    const {columns, rows} = parseCSV(e.target.result);
+    // map headers
+    const map = {
+      date: columns.find(c=>/date/i.test(c))||"Date",
+      desc: columns.find(c=>/desc/i.test(c))||"Description",
+      cat: columns.find(c=>/categor/i.test(c))||"Category",
+      inc: columns.find(c=>/income/i.test(c))||"Income (+)",
+      exp: columns.find(c=>/expense|debit|amount.*-|\(-\)/i.test(c))||"Expense (-)",
+      not: columns.find(c=>/note/i.test(c))||"Extra Notes"
+    };
+    const acc = bCurrent();
+    rows.forEach(r=>{
+      acc.transactions.push({
+        id:uid(),
+        date:String(r[map.date]||"").slice(0,10),
+        desc:r[map.desc]||"",
+        category:r[map.cat]||"Uncategorized",
+        income: Number(String(r[map.inc]||"0").replace(/[^0-9\.\-]/g,''))||0,
+        expense: Number(String(r[map.exp]||"0").replace(/[^0-9\.\-]/g,''))||0,
+        notes:r[map.not]||""
+      });
+    });
+    save(state); alert("Imported "+rows.length+" rows into '"+acc.name+"'"); renderBudget();
+  };
+  reader.readAsText(f);
+}
+
+// ---------- Imports (CSV) ----------
+let csvRows = []; let csvCols = []; let csvAsc = true; let csvSortBy = "";
+function renderImports(){
+  $("#csv-preview-card").classList.add("hidden");
+  $("#csv-preview").onclick = ()=>{
+    const f = $("#csv-file").files[0]; if(!f) return alert("Choose a CSV file.");
+    const reader = new FileReader();
+    reader.onload = e => {
+      const {columns, rows} = parseCSV(e.target.result);
+      csvCols = columns; csvRows = rows; csvSortBy=""; csvAsc=true; drawCSVPreview();
+    };
+    reader.readAsText(f);
+  };
+  $("#csv-save").onclick = ()=>{
+    if(!csvRows.length) return alert("Nothing to save yet.");
+    getY().imports.push({ id:uid(), name: $("#csv-name").value || "Import", columns: csvCols, rows: csvRows });
+    save(state); alert("Saved under Imports for this school year."); drawDatasets();
+  };
+  $("#csv-sortdir").onclick = ()=>{ csvAsc = !csvAsc; $("#csv-sortdir").textContent = csvAsc ? "Asc" : "Desc"; drawCSVTable(); };
+  drawDatasets();
+}
+function parseCSV(text){
+  const lines = text.replace(/\r/g,"").split("\n").filter(l=>l.length);
+  if(!lines.length) return { columns:[], rows:[] };
+  const parseLine = line => {
+    const out=[]; let cur=""; let inQ=false;
+    for(let i=0;i<line.length;i++){
+      const ch=line[i];
+      if(ch === '"'){ if(inQ && line[i+1]==='"'){ cur+='"'; i++; } else inQ=!inQ; }
+      else if(ch === ',' && !inQ){ out.push(cur); cur=""; }
+      else cur+=ch;
+    }
+    out.push(cur); return out;
+  };
+  const header = parseLine(lines[0]);
+  const rows = lines.slice(1).map(l => { const arr = parseLine(l); const obj = {}; header.forEach((h,i)=> obj[h]=arr[i]??"" ); return obj; });
+  return { columns: header, rows };
+}
+function drawCSVPreview(){
+  $("#csv-preview-card").classList.remove("hidden");
+  const thead = $("#csv-thead"); const tbody = $("#csv-tbody");
+  thead.innerHTML = `<tr>${csvCols.map(c=>`<th>${c}</th>`).join("")}</tr>`;
+  const sb = $("#csv-sortby"); sb.innerHTML = `<option value="">(none)</option>` + csvCols.map(c=>`<option value="${c}">${c}</option>`).join("");
+  sb.onchange = e => { csvSortBy = e.target.value; drawCSVTable(); };
+  drawCSVTable();
+}
+function drawCSVTable(){
+  const tbody = $("#csv-tbody");
+  let rows = csvRows.slice();
+  if(csvSortBy){
+    rows.sort((a,b)=>{
+      const va=a[csvSortBy]||"", vb=b[csvSortBy]||"";
+      if(!isNaN(+va) && !isNaN(+vb)) return csvAsc ? (+va - +vb) : (+vb - +va);
+      return csvAsc ? String(va).localeCompare(String(vb)) : String(vb).localeCompare(String(va));
+    });
+  }
+  tbody.innerHTML = rows.map(r => `<tr>${csvCols.map(c=>`<td>${r[c]}</td>`).join("")}</tr>`).join("");
+}
+function drawDatasets(){
+  const ul=$("#csv-datasets"); const ds = getY().imports;
+  ul.innerHTML = ds.length ? ds.map(d=>`<li>${d.name} — ${d.rows.length} rows • ${d.columns.length} columns</li>`).join("") : "<li class='small'>No datasets yet.</li>";
+}
+
+// ---------- Settings ----------
+function renderSettings(){
+  $("#settings-body").classList.add("hidden");
+  $("#settings-locked").classList.remove("hidden");
+  $("#set-year").textContent = state.currentYear;
+  $("#set-unlock").onclick = ()=>{
+    $("#pw-msg").classList.add("hidden");
+    if($("#set-pw").value === "HosaForAll1!"){ $("#settings-locked").classList.add("hidden"); $("#settings-body").classList.remove("hidden"); fillSettings(); }
+    else { $("#pw-msg").classList.remove("hidden"); }
+  };
+}
+function fillSettings(){
+  // Access Control
+  const mode = state.org.access || "open";
+  const radios = document.querySelectorAll('input[name="acc-mode"]');
+  radios.forEach(r=>{ r.checked=(r.value===mode); r.onchange = e=>{ state.org.access = e.target.value; save(state); alert("Access mode set to " + e.target.value + "."); }; });
+
+  // School Years
+  $("#years-current").textContent = state.currentYear;
+  const yl = $("#years-list"); yl.innerHTML = Object.keys(state.years).map(y=>`<li>${y}</li>`).join("");
+  $("#add-year").onclick = ()=>{
+    const s = prompt("Enter starting calendar year (e.g., 2026 for 2026-2027):");
+    const y = Number(s); if(!y || y<2000 || y>2100) return alert("Invalid year.");
+    const label = yearLabel(y); if(!state.years[label]) state.years[label]=blankYear();
+    state.currentYear = label; save(state); alert("Added and switched to " + label + ".");
+    rerenderNav(); fillSettings();
+  };
+
+  // Competition Settings
+  const comp = compData();
+  const maxEl = $("#comp-max"); if(maxEl){ maxEl.value = comp.maxPerEvent || 2; }
+  const btnSave = $("#comp-max-save"); if(btnSave){ btnSave.onclick = ()=>{ const v = Number(maxEl.value||2); if(!v || v<1) return alert("Enter a number ≥ 1."); comp.maxPerEvent = Math.floor(v); save(state); alert("Saved."); }; }
+
+  // Presets
+  $("#set-year").textContent = state.currentYear;
+  const y = getY();
+  const list=$("#preset-list"); list.innerHTML="";
+  y.presets.forEach((p,i)=>{
+    const row=document.createElement("div"); row.className="row";
+    row.innerHTML = `<input class="input" style="width:160px" value="${p.label}"><input class="input" type="number" style="width:100px" value="${p.points}">`;
+    const [l,pt] = row.querySelectorAll("input");
+    l.oninput = e=>{ p.label=e.target.value; save(state); };
+    pt.oninput = e=>{ p.points=Number(e.target.value||0); save(state); };
+    list.appendChild(row);
+  });
+  $("#preset-reset").onclick = ()=>{ y.presets = JSON.parse(JSON.stringify(DEFAULT_PRESETS)); save(state); fillSettings(); };
+  $("#preset-save").onclick = ()=>{ save(state); alert("Saved."); };
+
+  // Chapter Info
+  $("#org-name").value = state.org.name; $("#org-school").value = state.org.school;
+  $("#org-save").onclick = ()=>{ state.org.name=$("#org-name").value; state.org.school=$("#org-school").value; save(state); alert("Saved."); rerenderNav(); };
+}
+
+// ---------- Boot ----------
+$("#editOrgBtn").onclick = ()=> showScreen("settings");
+function render(){ rerenderNav(); renderPortal(); }
+render(); showScreen("portal");
+
+} catch(e){ dlog("Boot error: "+(e && e.message)); }
+</script>
+
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function() {
+    navigator.serviceWorker.register('./service-worker.js').catch(function(err){
+      console.log('SW reg failed:', err);
+    });
+  });
+}
+</script>
+
+</body>
+</html>
